@@ -76,7 +76,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 			break
 		}
 
-		pool := executor.NewPool(ctx, min(s.cfg.PoolSize, len(ready)))
+		pool := executor.NewPool(ctx, min(s.cfg.PoolSize, len(ready)), len(ready))
 
 		for _, id := range ready {
 			id := id

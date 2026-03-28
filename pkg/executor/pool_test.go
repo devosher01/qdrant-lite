@@ -17,7 +17,7 @@ func TestPool_ExecutesTasks(t *testing.T) {
 		return nil
 	})
 
-	pool := executor.NewPool(t.Context(), 2)
+	pool := executor.NewPool(t.Context(), 2, 3)
 	pool.Submit("a", task)
 	pool.Submit("b", task)
 	pool.Submit("c", task)
@@ -31,7 +31,7 @@ func TestPool_ExecutesTasks(t *testing.T) {
 }
 
 func TestPool_ReturnsResults(t *testing.T) {
-	pool := executor.NewPool(t.Context(), 2)
+	pool := executor.NewPool(t.Context(), 2, 2)
 
 	pool.Submit("ok", executor.TaskFunc(func(ctx context.Context) error {
 		return nil
@@ -57,7 +57,7 @@ func TestPool_ReturnsResults(t *testing.T) {
 func TestPool_Backpressure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx := t.Context()
-		pool := executor.NewPool(ctx, 1)
+		pool := executor.NewPool(ctx, 1, 3)
 
 		blocked := make(chan struct{})
 		release := make(chan struct{})
@@ -72,8 +72,6 @@ func TestPool_Backpressure(t *testing.T) {
 
 		done := make(chan struct{})
 		go func() {
-			// 1 worker busy + channel buffer of 1 = 2 slots.
-			// Third submit must block.
 			pool.Submit("fill-buffer", executor.TaskFunc(func(ctx context.Context) error { return nil }))
 			pool.Submit("blocked", executor.TaskFunc(func(ctx context.Context) error { return nil }))
 			close(done)
@@ -97,7 +95,7 @@ func TestPool_Backpressure(t *testing.T) {
 func TestPool_ContextCancellation(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
-		pool := executor.NewPool(ctx, 1)
+		pool := executor.NewPool(ctx, 1, 1)
 
 		started := make(chan struct{})
 		pool.Submit("task", executor.TaskFunc(func(ctx context.Context) error {
@@ -119,7 +117,7 @@ func TestPool_ContextCancellation(t *testing.T) {
 }
 
 func TestPool_SubmitAfterClose(t *testing.T) {
-	pool := executor.NewPool(t.Context(), 1)
+	pool := executor.NewPool(t.Context(), 1, 1)
 	pool.Close()
 
 	err := pool.Submit("late", executor.TaskFunc(func(ctx context.Context) error { return nil }))
@@ -129,7 +127,7 @@ func TestPool_SubmitAfterClose(t *testing.T) {
 }
 
 func TestPool_PanicRecovery(t *testing.T) {
-	pool := executor.NewPool(t.Context(), 1)
+	pool := executor.NewPool(t.Context(), 1, 2)
 
 	pool.Submit("panic", executor.TaskFunc(func(ctx context.Context) error {
 		panic("task exploded")
@@ -153,16 +151,16 @@ func TestPool_PanicRecovery(t *testing.T) {
 }
 
 func TestPool_DoubleClose(t *testing.T) {
-	pool := executor.NewPool(t.Context(), 1)
+	pool := executor.NewPool(t.Context(), 1, 1)
 	pool.Close()
-	pool.Close() // must not panic
+	pool.Close()
 }
 
 func BenchmarkPool_Throughput(b *testing.B) {
 	noop := executor.TaskFunc(func(ctx context.Context) error { return nil })
 
 	for b.Loop() {
-		pool := executor.NewPool(context.Background(), 4)
+		pool := executor.NewPool(context.Background(), 4, 100)
 		for i := range 100 {
 			pool.Submit(fmt.Sprintf("t%d", i), noop)
 		}

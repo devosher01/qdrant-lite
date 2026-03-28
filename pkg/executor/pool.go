@@ -29,15 +29,18 @@ type Pool struct {
 	done    bool
 }
 
-func NewPool(ctx context.Context, workers int) *Pool {
+func NewPool(ctx context.Context, workers, capacity int) *Pool {
 	if workers < 1 {
 		workers = 1
+	}
+	if capacity < workers {
+		capacity = workers
 	}
 
 	p := &Pool{
 		ctx:     ctx,
 		jobs:    make(chan work, workers),
-		results: make(chan Result, workers),
+		results: make(chan Result, capacity),
 	}
 
 	for range workers {
